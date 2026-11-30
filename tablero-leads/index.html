@@ -20,7 +20,7 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script>
 window.dash=(function(){
-  var DS={},ST={},cbs=[],P={desde:"2026-07-07",hasta:"2026-11-29",cuenta:"Todas",via:"Todas"};
+  var DS={},ST={},cbs=[],P={cuenta:"Todas",via:"Todas"};
   var files={leads:"data/leads.bin",turnos:"data/turnos.json"};
   function load(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(r.status);
     if(/\.bin$/.test(u)){return new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).json()}return r.json()})}
@@ -112,25 +112,23 @@ window.dash=(function(){
 <div class="lg">
   <header id="resumen">
     <h1>Leads Dra. Gulli</h1>
-    <p class="lg-sub">Redes sociales y pauta · datos hasta el domingo 29 de noviembre de 2026 · <span id="lg-range"></span></p>
+    <p class="lg-sub">Redes sociales y pauta · datos hasta el <span id="lg-corte">—</span> · <span id="lg-range"></span></p>
     <p class="lg-take" id="lg-take" data-source="leads"><span class="dash-skeleton">—</span></p>
   </header>
 
   <div class="lg-dl" id="descargas">
     <button type="button" class="lg-btn" id="dl-anon" hidden>⤓ Descargar Excel sin datos personales</button>
-    <a class="lg-btn" id="dl-anon-link" href="descargas/leads_dra_gulli_sin_datos_personales_2026-11-29.xlsx" download hidden>⤓ Descargar Excel sin datos personales</a>
+    <a class="lg-btn" id="dl-anon-link" href="descargas/leads_dra_gulli_sin_datos_personales.xlsx" download hidden>⤓ Descargar Excel sin datos personales</a>
     <button type="button" class="lg-btn" id="dl-orig" hidden>⤓ Descargar Excel original (con datos de pacientes)</button>
     <span class="lg-note" id="dl-msg" role="status"></span>
   </div>
 
   <div class="lg-filters" id="filtros">
     <div class="lg-fgroup"><span class="lg-seg-label">Período</span>
-      <div class="lg-seg" role="group" aria-label="Atajos de período" id="presets">
-        <button type="button" data-d="2026-07-07" data-h="2026-11-29">Todo</button><button type="button" data-d="2026-08-01" data-h="2026-08-31">Agosto</button><button type="button" data-d="2026-09-01" data-h="2026-09-30">Septiembre</button><button type="button" data-d="2026-10-01" data-h="2026-10-31">Octubre</button><button type="button" data-d="2026-11-01" data-h="2026-11-29">Noviembre</button><button type="button" data-d="2026-11-02" data-h="2026-11-29">Últimas 4 semanas</button><button type="button" data-d="2026-11-23" data-h="2026-11-29">Última semana</button>
-      </div></div>
+      <div class="lg-seg" role="group" aria-label="Atajos de período" id="presets"></div></div>
     <div class="lg-fgroup lg-dates">
-      <label class="lg-seg-label" for="f-desde">Desde</label><input class="lg-date" id="f-desde" type="date" min="2026-07-07" max="2026-11-29">
-      <label class="lg-seg-label" for="f-hasta">Hasta</label><input class="lg-date" id="f-hasta" type="date" min="2026-07-07" max="2026-11-29">
+      <label class="lg-seg-label" for="f-desde">Desde</label><input class="lg-date" id="f-desde" type="date" >
+      <label class="lg-seg-label" for="f-hasta">Hasta</label><input class="lg-date" id="f-hasta" type="date" >
     </div>
     <div class="lg-fgroup"><span class="lg-seg-label">Cuenta</span>
       <div class="lg-seg" role="group" aria-label="Cuenta" data-param="cuenta">
@@ -375,6 +373,28 @@ window.dash=(function(){
     return p;
   };
   const ratio = (a, b) => (b ? a / b : null);
+
+  // Fechas que salen del corte (D1): subtítulo, límites de fechas, atajos y nombre del Excel
+  (function () {
+    const ML = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+    const d = day(D1);
+    document.getElementById('lg-corte').textContent = DIAS[d.getUTCDay()] + ' ' + d.getUTCDate() + ' de ' + ML[d.getUTCMonth()] + ' de ' + d.getUTCFullYear();
+    ['f-desde', 'f-hasta'].forEach((id) => { const e = document.getElementById(id); e.min = D0; e.max = D1; });
+    const link = document.getElementById('dl-anon-link');
+    if (link) link.setAttribute('download', 'leads_dra_gulli_sin_datos_personales_' + D1 + '.xlsx');
+    const items = [['Todo', D0, D1]];
+    for (let k = 2; k >= 0; k--) {
+      const first = iso(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - k, 1)));
+      const last = iso(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - k + 1, 0)));
+      const name = ML[day(first).getUTCMonth()];
+      items.push([name[0].toUpperCase() + name.slice(1), first < D0 ? D0 : first, last > D1 ? D1 : last]);
+    }
+    items.push(['Últimas 4 semanas', addDays(D1, -27), D1], ['Última semana', addDays(D1, -6), D1]);
+    document.getElementById('presets').replaceChildren(...items.map(([t, a, b]) => {
+      const bt = document.createElement('button'); bt.type = 'button'; bt.dataset.d = a; bt.dataset.h = b; bt.textContent = t; return bt;
+    }));
+  })();
 
   // Controles
   document.querySelectorAll('.lg-seg[data-param]').forEach((g) => g.addEventListener('click', (ev) => {
