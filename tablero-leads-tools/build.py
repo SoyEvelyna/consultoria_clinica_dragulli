@@ -70,7 +70,7 @@ add('Pauta', x['PAUTA'], 'Fecha_Entrada', 'Tratamiento', 'Estado', 'Observacione
 add('No completaron', x['NO COMPLETARON'], 'Fecha_Entrada', 'Tratamiento', None, 'Observaciones', 'Soporte')
 for nm, sh in [('Dermatología', 'DERMATOLOGIA'), ('Estética', 'ESTETICA')]:
     if sheet(sh) is not None:
-        add(nm, x[sh], 'Fecha_Entrada', 'TRATAMIENTO ', 'Estado', coord='Asesora', servicio='TRATAMIENTO ')
+        add(nm, x[sh], 'Fecha_Entrada', 'TRATAMIENTO ', 'Estado', asesora='Asesora', coord='Asesora', servicio='TRATAMIENTO ')
 add('Mail', x['MAIL'], 'Fecha_Entrada')
 for sh, col, nm in [('REMARKETING24', 'Fecha_Remarketing24hs', 'Remarketing 24hs'),
                     ('Remarketing24hs', 'Fecha_Remarketing24hs', 'Remarketing 24hs'),
@@ -191,6 +191,8 @@ def motivo(m, h):
 df['motivo_g'] = [motivo(m, h) for m, h in zip(df.motivo, df.hoja)]
 ALIAS = {'Ailu': 'Ailen', 'Ailén': 'Ailen'}
 df['asesora_n'] = [ALIAS.get(a.strip().capitalize(), a.strip().capitalize()) if a else None for a in df.asesora]
+COMERCIALES = {'Gaby', 'Ailen'}
+df['asesora_n'] = [a if a in COMERCIALES else None for a in df.asesora_n]
 
 rm = df[df.hoja.str.startswith('Remarketing')].copy()
 L = df[~df.hoja.str.startswith('Remarketing')].copy()
@@ -247,7 +249,7 @@ HO = {'Turnos': 'Hoja TURNOS', 'Dermatología': 'Hoja DERMATOLOGIA', 'Estética'
 T = L[L.estado_g == 'Turno'].sort_values('fecha', kind='stable')
 tl = []
 for i, r in enumerate(T.itertuples(), 1):
-    resp = nn(r.coord) or nn(r.asesora)
+    resp = nn(r.coord) or (nn(r.asesora) if r.hoja not in ('Dermatología', 'Estética') else None)
     resp = ALIAS.get(resp.strip().capitalize(), resp.strip().capitalize()) if resp else 'Sin asignar'
     tl.append(dict(clave=f'T-{i:03d}', fecha=r.fecha.strftime('%Y-%m-%d'), cuenta=r.cuenta, via=r.via,
                    canal=('Pauta ' if r.via == 'Pauta' else 'Instagram ' if r.via == 'Instagram DM' else r.via + ' ') + r.cuenta,
